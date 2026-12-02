@@ -1,8 +1,16 @@
-import { continents, countries, islands, settings, type Continent } from "../data";
+import {
+  continents,
+  countries,
+  islands,
+  settings,
+  type Continent,
+  type Spacecraft,
+  type SpacecraftStop
+} from "../data";
 import { getIslandPosition } from "./IslandMovement";
 
 export interface TravelOption {
-  mode: "flight" | "portal" | "land";
+  mode: "flight" | "portal" | "land" | "docked" | "shuttle";
   label: string;
   duration: string;
   available: boolean;
@@ -11,6 +19,17 @@ export interface TravelOption {
 export interface UpcomingMeeting {
   meeting: Continent["meetings"][number];
   daysUntil: number;
+  daysElapsed: number;
+  isActive: boolean;
+}
+
+export interface SpacecraftPosition {
+  x: number;
+  y: number;
+  mode: "landed" | "hovering" | "patrolling" | "transit";
+  continentId?: string;
+  fromContinentId?: string;
+  toContinentId?: string;
 }
 
 function getOrbitPosition(angleDegrees: number): { x: number; y: number } {
@@ -40,6 +59,33 @@ function getCycleDay(day: number): number {
   return ((day % settings.cycleDays) + settings.cycleDays) % settings.cycleDays;
 }
 
+function smoothProgress(progress: number): number {
+  return progress * progress * (3 - 2 * progress);
+}
+
+interface MeetingTiming {
+  elapsedDays: number;
+  daysUntilStart: number;
+  daysSinceEnd: number;
+  isActive: boolean;
+}
+
+function getMeetingTiming(meeting: Continent["meetings"][number], currentDay: number): MeetingTiming {
+  if (!Number.isInteger(meeting.durationDays) || meeting.durationDays < 1 || meeting.durationDays > settings.cycleDays) {
+    throw new Error(`Meeting on day ${meeting.day} has an invalid duration.`);
+  }
+  const startDay = getCycleDay(meeting.day);
+  const cycleDay = getCycleDay(currentDay);
+  const elapsedDays = (cycleDay - startDay + settings.cycleDays) % settings.cycleDays;
+  const daysUntilStart = (startDay - cycleDay + settings.cycleDays) % settings.cycleDays;
+  return {
+    elapsedDays,
+    daysUntilStart,
+    daysSinceEnd: elapsedDays - meeting.durationDays,
+    isActive: elapsedDays < meeting.durationDays
+  };
+}
+
 function findMeetingPartner(continent: Continent, meeting: Continent["meetings"][number], meetingDay: number): Continent | undefined {
   if (meeting.targetContinentId) {
     const target = continents.find((item) => item.id === meeting.targetContinentId);
@@ -52,6 +98,8 @@ function findMeetingPartner(continent: Continent, meeting: Continent["meetings"]
       !other.targetContinentId
       && getCycleDay(other.day) === meetingDay
       && other.mode === meeting.mode
+      && other.durationDays === meeting.durationDays
+      && other.connection === meeting.connection
     )
   );
 }
@@ -61,9 +109,7 @@ export function getContinentPosition(continent: Continent, day: number): { x: nu
   const index = continents.findIndex((item) => item.id === continent.id);
   const currentAngle = getOrbitAngle(continent, day);
   const position = getOrbitPosition(currentAngle);
-  const cycleDay = getCycleDay(day);
   const approachDays = Math.max(0, settings.continentDrift.meetingApproachDays);
-  if (approachDays === 0) return position;
 
   let strongestInfluence = 0;
   let rendezvousAngle = currentAngle;
@@ -71,17 +117,25 @@ export function getContinentPosition(continent: Continent, day: number): { x: nu
 
   for (const meeting of continent.meetings) {
     const meetingDay = getCycleDay(meeting.day);
-    const distance = ((cycleDay - meetingDay + settings.cycleDays / 2) % settings.cycleDays
-      + settings.cycleDays) % settings.cycleDays - settings.cycleDays / 2;
-    const progress = Math.max(0, 1 - Math.abs(distance) / approachDays);
-    const influence = progress * progress * (3 - 2 * progress);
+    const timing = getMeetingTiming(meeting, day);
+    let influence = 0;
+    let rendezvousDay = day;
+    if (timing.isActive) {
+      influence = 1;
+    } else if (approachDays > 0 && timing.daysUntilStart > 0 && timing.daysUntilStart <= approachDays) {
+      influence = smoothProgress(1 - timing.daysUntilStart / approachDays);
+      rendezvousDay += timing.daysUntilStart;
+    } else if (approachDays > 0 && timing.daysSinceEnd >= 0 && timing.daysSinceEnd < approachDays) {
+      influence = smoothProgress(1 - (timing.daysSinceEnd + 1) / approachDays);
+    }
     if (influence <= strongestInfluence) continue;
+    if (meeting.mode === "edge" && meeting.connection !== "land") continue;
 
     const partner = findMeetingPartner(continent, meeting, meetingDay);
     if (!partner) continue;
 
-    const currentAngle = getOrbitAngle(continent, meetingDay);
-    const partnerAngle = getOrbitAngle(partner, meetingDay);
+    const meetingAngle = getOrbitAngle(continent, rendezvousDay);
+    const partnerAngle = getOrbitAngle(partner, rendezvousDay);
     const side = index < continents.indexOf(partner) ? -1 : 1;
     strongestInfluence = influence;
     if (partner.movement === "anchored") {
@@ -99,8 +153,8 @@ export function getContinentPosition(continent: Continent, day: number): { x: nu
       continue;
     }
 
-    const angleDifference = ((partnerAngle - currentAngle + 540) % 360) - 180;
-    const sharedAngle = currentAngle + angleDifference / 2;
+    const angleDifference = ((partnerAngle - meetingAngle + 540) % 360) - 180;
+    const sharedAngle = meetingAngle + angleDifference / 2;
     if (meeting.mode === "inner") {
       rendezvousAngle = sharedAngle;
       radialOffset = ((continent.height + partner.height) / 2)
@@ -133,6 +187,101 @@ export function getContinentPosition(continent: Continent, day: number): { x: nu
   };
 }
 
+function getSpacecraftStopPosition(
+  spacecraft: Spacecraft,
+  stop: SpacecraftStop,
+  day: number
+): { x: number; y: number } {
+  const continent = continents.find((item) => item.id === stop.continentId);
+  if (!continent) throw new Error(`Spacecraft "${spacecraft.id}" references unknown continent "${stop.continentId}".`);
+  const position = getContinentPosition(continent, day);
+  if (stop.positionMode === "landed") {
+    return { x: position.x, y: position.y + continent.height * 0.16 };
+  }
+
+  const hoverY = position.y - continent.height / 2 - spacecraft.height / 2 - 8;
+  if (stop.positionMode === "hovering") return { x: position.x, y: hoverY };
+
+  const patrolRadius = stop.patrolRadius ?? 24;
+  const patrolPeriodDays = stop.patrolPeriodDays ?? 4;
+  const angle = ((day - stop.day) / patrolPeriodDays) * Math.PI * 2;
+  return {
+    x: position.x + Math.cos(angle) * patrolRadius,
+    y: hoverY + Math.sin(angle) * patrolRadius * 0.35
+  };
+}
+
+export function validateSpacecraftStops(spacecraftId: string, stops: SpacecraftStop[]): void {
+  if (stops.length === 0) {
+    throw new Error(`Spacecraft "${spacecraftId}" must have at least one scheduled stop.`);
+  }
+  for (let index = 0; index < stops.length; index += 1) {
+    const stop = stops[index];
+    if (!Number.isInteger(stop.day)
+      || stop.day < settings.timeline.startDay
+      || stop.day > settings.timeline.endDay) {
+      throw new Error(`Spacecraft "${spacecraftId}" has a stop outside the timeline.`);
+    }
+    if (!Number.isInteger(stop.stayDays) || stop.stayDays < 0) {
+      throw new Error(`Spacecraft "${spacecraftId}" has an invalid stay duration.`);
+    }
+    if (!["landed", "hovering", "patrolling"].includes(stop.positionMode)) {
+      throw new Error(`Spacecraft "${spacecraftId}" has an invalid stop position mode.`);
+    }
+    if (!continents.some((continent) => continent.id === stop.continentId)) {
+      throw new Error(`Spacecraft "${spacecraftId}" references unknown continent "${stop.continentId}".`);
+    }
+    if (stop.positionMode === "patrolling"
+      && ((stop.patrolRadius !== undefined && (!Number.isFinite(stop.patrolRadius) || stop.patrolRadius <= 0))
+        || (stop.patrolPeriodDays !== undefined && (!Number.isFinite(stop.patrolPeriodDays) || stop.patrolPeriodDays <= 0)))) {
+      throw new Error(`Spacecraft "${spacecraftId}" has invalid patrol settings.`);
+    }
+    if (index > 0 && stops[index - 1].day + stops[index - 1].stayDays >= stop.day) {
+      throw new Error(`Spacecraft "${spacecraftId}" must depart before its next stop.`);
+    }
+  }
+}
+
+export function getSpacecraftPosition(spacecraft: Spacecraft, day: number): SpacecraftPosition {
+  if (!Number.isFinite(spacecraft.width) || spacecraft.width <= 0
+    || !Number.isFinite(spacecraft.height) || spacecraft.height <= 0) {
+    throw new Error(`Spacecraft "${spacecraft.id}" has invalid dimensions.`);
+  }
+  validateSpacecraftStops(spacecraft.id, spacecraft.stops);
+
+  const firstStop = spacecraft.stops[0];
+  if (day < firstStop.day) {
+    const position = getSpacecraftStopPosition(spacecraft, firstStop, day);
+    return { ...position, mode: firstStop.positionMode, continentId: firstStop.continentId };
+  }
+
+  for (let index = 0; index < spacecraft.stops.length - 1; index += 1) {
+    const stop = spacecraft.stops[index];
+    const nextStop = spacecraft.stops[index + 1];
+    if (day === stop.day || day < stop.day + stop.stayDays) {
+      const position = getSpacecraftStopPosition(spacecraft, stop, day);
+      return { ...position, mode: stop.positionMode, continentId: stop.continentId };
+    }
+    if (day < nextStop.day) {
+      const departureDay = stop.day + stop.stayDays;
+      const fromPosition = getSpacecraftStopPosition(spacecraft, stop, departureDay);
+      const toPosition = getSpacecraftStopPosition(spacecraft, nextStop, nextStop.day);
+      const progress = (day - departureDay) / (nextStop.day - departureDay);
+      return {
+        x: fromPosition.x + (toPosition.x - fromPosition.x) * progress,
+        y: fromPosition.y + (toPosition.y - fromPosition.y) * progress,
+        mode: "transit",
+        fromContinentId: stop.continentId,
+        toContinentId: nextStop.continentId
+      };
+    }
+  }
+
+  const stop = spacecraft.stops[spacecraft.stops.length - 1];
+  const position = getSpacecraftStopPosition(spacecraft, stop, day);
+  return { ...position, mode: stop.positionMode, continentId: stop.continentId };
+}
+
 export function getUpcomingMeeting(continentId: string, currentDay: number): UpcomingMeeting | undefined {
   const continent = continents.find((item) => item.id === continentId);
   if (!continent) return undefined;
@@ -143,11 +292,16 @@ export function getUpcomingMeeting(continentId: string, currentDay: number): Upc
         .filter((meeting) => meeting.targetContinentId === continent.id)
         .map((meeting) => ({ meeting, owner: item })))
     : continent.meetings.map((meeting) => ({ meeting, owner: continent }));
-  const remainder = getCycleDay(currentDay);
   const upcomingMeetings = scheduledMeetings.flatMap(({ meeting, owner }) => {
     const meetingDay = getCycleDay(meeting.day);
     if (!findMeetingPartner(owner, meeting, meetingDay)) return [];
-    return [{ meeting, daysUntil: (meetingDay - remainder + settings.cycleDays) % settings.cycleDays }];
+    const timing = getMeetingTiming(meeting, currentDay);
+    return [{
+      meeting,
+      daysUntil: timing.isActive ? 0 : timing.daysUntilStart,
+      daysElapsed: timing.isActive ? timing.elapsedDays : 0,
+      isActive: timing.isActive
+    }];
   });
   return upcomingMeetings.sort((left, right) => left.daysUntil - right.daysUntil)[0];
 }
@@ -220,12 +374,16 @@ function getMeetingBetween(
   const findScheduledMeeting = (continent: Continent, partner: Continent) => {
     if (continent.movement !== "drifting") return undefined;
     return continent.meetings.find((meeting) => {
-      if (getCycleDay(meeting.day) !== cycleDay) return false;
+      if (!getMeetingTiming(meeting, cycleDay).isActive) return false;
       if (meeting.targetContinentId) return meeting.targetContinentId === partner.id;
+      const meetingDay = getCycleDay(meeting.day);
       return partner.movement === "drifting" && partner.meetings.some((other) =>
         !other.targetContinentId
-        && getCycleDay(other.day) === cycleDay
+        && getCycleDay(other.day) === meetingDay
         && other.mode === meeting.mode
+        && other.durationDays === meeting.durationDays
+        && other.connection === meeting.connection
+        && getMeetingTiming(other, cycleDay).isActive
       );
     });
   };
@@ -256,7 +414,7 @@ export function getTravelOptions(fromId: string, toId: string, day: number): Tra
     ? getMeetingBetween(fromContinent, toContinent, getCycleDay(day))
     : undefined;
   const innerMeeting = meeting?.mode === "inner";
-  const edgeContact = meeting?.mode === "edge";
+  const landContact = meeting?.mode === "edge" && meeting.connection === "land";
 
   const options: TravelOption[] = [
     {
@@ -275,11 +433,27 @@ export function getTravelOptions(fromId: string, toId: string, day: number): Tra
     }
   ];
 
-  if (edgeContact) {
+  if (landContact) {
     options.push({
       mode: "land",
       label: settings.travel.landLabel,
       duration: `${Math.max(settings.travel.minimumLandHours, Math.ceil(distance / settings.travel.landDistancePerHour))} 小時`,
+      available: true
+    });
+  }
+
+  if (meeting?.connection === "docked") {
+    options.push({
+      mode: "docked",
+      label: settings.travel.dockedLabel,
+      duration: settings.travel.dockedDurationLabel,
+      available: true
+    });
+  } else if (meeting?.connection === "alongside") {
+    options.push({
+      mode: "shuttle",
+      label: settings.travel.alongsideLabel,
+      duration: settings.travel.alongsideDurationLabel,
       available: true
     });
   }
@@ -292,5 +466,6 @@ export function getMeetingLabel(day: number): string {
   const continentId = selectedCountry?.continentId ?? settings.initialSelectedId;
   const upcoming = getUpcomingMeeting(continentId, day);
   if (!upcoming) return "尚未排定";
+  if (upcoming.isActive) return "交會中";
   return upcoming.daysUntil === 0 ? "今日交會" : `${upcoming.daysUntil} 日後交會`;
 }

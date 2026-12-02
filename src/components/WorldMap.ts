@@ -1,5 +1,5 @@
 import { continents, countries, islands, settings } from "../data";
-import { getContinentPosition, getUpcomingMeeting } from "../systems/MobiusSystem";
+import { getContinentPosition, getSpacecraftPosition, getUpcomingMeeting } from "../systems/MobiusSystem";
 import { getIslandPosition } from "../systems/IslandMovement";
 import { getProsperityScore, getProsperityTier, prosperityBenefits } from "../systems/Prosperity";
 import type { WorldStateSnapshot } from "../systems/WorldState";
@@ -58,6 +58,15 @@ const landShape = (
    L ${x - width * 0.49} ${y + height * 0.13} Z`;
 };
 
+const spaceshipDetails = (x: number, y: number, width: number, height: number) => `
+  <path class="land-detail" d="
+    M ${x - width * 0.36} ${y + height * 0.07} L ${x + width * 0.48} ${y - height * 0.06}
+    M ${x + width * 0.22} ${y - height * 0.08} L ${x + width * 0.24} ${y - height * 0.23} L ${x + width * 0.31} ${y - height * 0.27} L ${x + width * 0.36} ${y - height * 0.23} L ${x + width * 0.36} ${y - height * 0.05}
+    M ${x + width * 0.28} ${y - height * 0.28} L ${x + width * 0.28} ${y - height * 0.4}
+    M ${x + width * 0.48} ${y + height * 0.12} L ${x + width * 0.53} ${y + height * 0.28} L ${x + width * 0.58} ${y + height * 0.12}
+    M ${x + width * 0.67} ${y - height * 0.05} L ${x + width * 0.77} ${y - height * 0.14} L ${x + width * 0.84} ${y - height * 0.03}
+    M ${x + width * 0.67} ${y + height * 0.1} L ${x + width * 0.77} ${y + height * 0.19} L ${x + width * 0.84} ${y + height * 0.08}" />`;
+
 export class WorldMap {
   private readonly mapId = `world-map-${++mapInstanceCount}`;
 
@@ -68,17 +77,25 @@ export class WorldMap {
       const position = getContinentPosition(continent, state.day);
       const isSelected = continent.countryIds.includes(state.selectedId) || continent.id === state.selectedId;
       const upcomingMeeting = getUpcomingMeeting(continent.id, state.day);
-      const meeting = upcomingMeeting?.daysUntil === 0;
+      const activeMeeting = upcomingMeeting?.isActive ? upcomingMeeting.meeting : undefined;
       const fill = ["land-rose", "land-plum", "land-ash"][index % 3];
+      const meetingLabel = activeMeeting?.mode === "inner"
+        ? "環內交會"
+        : activeMeeting?.connection === "land"
+          ? "大陸接觸"
+          : activeMeeting?.connection === "docked"
+            ? "飛船停靠"
+            : activeMeeting?.connection === "alongside"
+              ? "飛船並行"
+              : "飛行會合";
+      const activeMeetingStatus = activeMeeting && upcomingMeeting
+        ? activeMeeting.durationDays > 1
+          ? `${meetingLabel} · 第 ${upcomingMeeting.daysElapsed + 1}/${activeMeeting.durationDays} 日`
+          : meetingLabel
+        : "";
       const shape = landShape(position.x, position.y, continent.width, continent.height, continent.shape);
       const shapeDetails = continent.shape === "spaceship"
-        ? `<path class="land-detail" d="
-          M ${position.x - continent.width * 0.36} ${position.y + continent.height * 0.07} L ${position.x + continent.width * 0.48} ${position.y - continent.height * 0.06}
-          M ${position.x + continent.width * 0.22} ${position.y - continent.height * 0.08} L ${position.x + continent.width * 0.24} ${position.y - continent.height * 0.23} L ${position.x + continent.width * 0.31} ${position.y - continent.height * 0.27} L ${position.x + continent.width * 0.36} ${position.y - continent.height * 0.23} L ${position.x + continent.width * 0.36} ${position.y - continent.height * 0.05}
-          M ${position.x + continent.width * 0.28} ${position.y - continent.height * 0.28} L ${position.x + continent.width * 0.28} ${position.y - continent.height * 0.4}
-          M ${position.x + continent.width * 0.48} ${position.y + continent.height * 0.12} L ${position.x + continent.width * 0.53} ${position.y + continent.height * 0.28} L ${position.x + continent.width * 0.58} ${position.y + continent.height * 0.12}
-          M ${position.x + continent.width * 0.67} ${position.y - continent.height * 0.05} L ${position.x + continent.width * 0.77} ${position.y - continent.height * 0.14} L ${position.x + continent.width * 0.84} ${position.y - continent.height * 0.03}
-          M ${position.x + continent.width * 0.67} ${position.y + continent.height * 0.1} L ${position.x + continent.width * 0.77} ${position.y + continent.height * 0.19} L ${position.x + continent.width * 0.84} ${position.y + continent.height * 0.08}" />`
+        ? spaceshipDetails(position.x, position.y, continent.width, continent.height)
         : continent.shape === "irregular"
           ? `<path class="land-detail" d="M ${position.x - 38} ${position.y - 12} Q ${position.x - 3} ${position.y - 48} ${position.x + 19} ${position.y - 11} T ${position.x + 56} ${position.y + 16}" />`
           : "";
@@ -87,9 +104,9 @@ export class WorldMap {
           <path class="land-shadow" transform="translate(0 9)" d="${shape}" />
           <path class="land ${fill}" d="${shape}" />
           ${shapeDetails}
-          <circle class="land-beacon ${meeting ? "beacon-active" : ""}" cx="${position.x + continent.width * 0.28}" cy="${position.y - continent.height * 0.19}" r="4" />
+          <circle class="land-beacon ${activeMeeting ? "beacon-active" : ""}" cx="${position.x + continent.width * 0.28}" cy="${position.y - continent.height * 0.19}" r="4" />
           <text class="map-label" x="${position.x}" y="${position.y + 5}">${continent.name}</text>
-          <text class="map-sub-label" x="${position.x}" y="${position.y + 25}">${meeting ? (upcomingMeeting.meeting.mode === "inner" ? "環內交會" : "大陸接觸") : continent.subtitle}</text>
+          <text class="map-sub-label" x="${position.x}" y="${position.y + 25}">${activeMeeting ? activeMeetingStatus : continent.subtitle}</text>
         </g>`;
     }).join("");
 
@@ -105,7 +122,31 @@ export class WorldMap {
         </g>`;
     }).join("");
 
+    const spacecraftMarkup = state.spacecrafts.map((spacecraft) => {
+      const position = getSpacecraftPosition(spacecraft, state.day);
+      const positionName = (continentId?: string) =>
+        continents.find((continent) => continent.id === continentId)?.name ?? continentId ?? "";
+      const locationLabel = position.mode === "transit"
+        ? `${positionName(position.fromContinentId)} → ${positionName(position.toContinentId)} · 航行中`
+        : position.mode === "landed"
+          ? `停靠於${positionName(position.continentId)} · 已降落`
+          : position.mode === "hovering"
+            ? `${positionName(position.continentId)}上空 · 懸浮待命`
+            : `${positionName(position.continentId)}上空 · 空中巡航`;
+      const shape = landShape(position.x, position.y, spacecraft.width, spacecraft.height, "spaceship");
+      return `
+        <g class="spacecraft-marker spacecraft-${position.mode}" role="img" aria-label="${spacecraft.name}：${locationLabel}">
+          <title>${spacecraft.name}：${locationLabel}</title>
+          <path class="spacecraft-shadow" transform="translate(0 5)" d="${shape}" />
+          <path class="spacecraft-hull" d="${shape}" />
+          ${spaceshipDetails(position.x, position.y, spacecraft.width, spacecraft.height)}
+          <text class="spacecraft-label" x="${position.x}" y="${position.y - spacecraft.height * 0.62}">${spacecraft.name}</text>
+          <text class="spacecraft-status" x="${position.x}" y="${position.y + spacecraft.height * 0.7 + 12}">${locationLabel}</text>
+        </g>`;
+    }).join("");
+
     const activeProsperityMeetingModes = new Set<"inner" | "edge">();
+    const activeProsperityConnections = new Set<string>();
     const activeProsperityTiers = new Set<number>();
     const activeProsperityCountries = new Set<string>();
     const landRangeRadius = settings.travel.landDistancePerHour * settings.travel.landTravelHoursPerDay;
@@ -114,7 +155,8 @@ export class WorldMap {
       const position = getContinentPosition(continent, state.day);
       const markerRadius = Math.min(continent.width, continent.height) * 0.22;
       const upcomingMeeting = getUpcomingMeeting(continent.id, state.day);
-      const meetingMode = upcomingMeeting?.daysUntil === 0 ? upcomingMeeting.meeting.mode : undefined;
+      const meetingMode = upcomingMeeting?.isActive ? upcomingMeeting.meeting.mode : undefined;
+      const meetingConnection = upcomingMeeting?.isActive ? upcomingMeeting.meeting.connection : undefined;
       return continentCountries.map((country, index) => {
         const angle = -Math.PI / 2 + (index * 2 * Math.PI) / continentCountries.length;
         const x = position.x + Math.cos(angle) * markerRadius;
@@ -124,19 +166,21 @@ export class WorldMap {
         const isProsperityTriggered = prosperityTier > 0 && meetingMode !== undefined;
         if (isProsperityTriggered && meetingMode && prosperity !== undefined) {
           activeProsperityMeetingModes.add(meetingMode);
+          if (meetingConnection) activeProsperityConnections.add(meetingConnection);
           activeProsperityCountries.add(country.name);
           prosperityBenefits.forEach((benefit) => {
             if (prosperity >= benefit.threshold) activeProsperityTiers.add(benefit.threshold);
           });
         }
-        const prosperityRangeRadius = meetingMode === "edge"
+        const isLandConnection = meetingMode === "edge" && meetingConnection === "land";
+        const prosperityRangeRadius = isLandConnection
           ? landRangeRadius
           : settings.travel.flightDistancePerDay;
         const showProsperityRange = state.prosperityRangeVisible || isProsperityTriggered;
         const prosperityRange = prosperity === undefined
           ? ""
           : `<circle class="prosperity-range prosperity-tier-${prosperityTier} ${isProsperityTriggered ? "is-triggering" : ""} ${showProsperityRange ? "" : "is-hidden"}" cx="${x}" cy="${y}" r="${prosperityRangeRadius}">
-              <title>${country.name}繁榮度 ${prosperity}：${isProsperityTriggered ? "繁榮度觸發中" : "尚未觸發"}，${meetingMode === "edge" ? "1日陸行" : "1日飛行"}範圍半徑 ${prosperityRangeRadius} 地圖單位</title>
+              <title>${country.name}繁榮度 ${prosperity}：${isProsperityTriggered ? "繁榮度觸發中" : "尚未觸發"}，${isLandConnection ? "1日陸行" : "1日飛行"}範圍半徑 ${prosperityRangeRadius} 地圖單位</title>
             </circle>`;
         return `${prosperityRange}<circle class="country-dot ${country.id === state.selectedId ? "is-selected" : ""}" data-id="${country.id}" cx="${x}" cy="${y}" r="5" style="--country-color:${country.color}" tabindex="0" role="button" aria-label="選擇${country.name}" />`;
       });
@@ -197,6 +241,7 @@ export class WorldMap {
         <text class="void-caption" x="602" y="448">THE LUMINOUS VOID</text>
         ${continentMarkup}
         ${islandMarkup}
+        ${spacecraftMarkup}
         ${countryNodes}
         <g class="map-compass" transform="translate(1083 111)">
           <circle r="22" />
@@ -220,6 +265,9 @@ export class WorldMap {
             : "繁榮度影響範圍"}</strong>
           ${activeProsperityCountries.size > 0
             ? `<span>觸發國家：${[...activeProsperityCountries].join("、")}</span>`
+            : ""}
+          ${activeProsperityConnections.size > 0
+            ? `<span>接通方式：${[...activeProsperityConnections].map((connection) => connection === "land" ? "陸行" : connection === "docked" ? "飛船停靠" : connection === "alongside" ? "飛船接駁" : "飛行").join("、")}</span>`
             : ""}
           <span>環內交會：1日飛行 ${settings.travel.flightDistancePerDay} 單位；大陸接觸：1日陸行 ${landRangeRadius} 單位</span>
           <span class="${activeProsperityTiers.has(10) ? "is-active" : ""}"><i class="prosperity-legend-swatch prosperity-tier-10"></i>10+ 金錢消耗減半${activeProsperityTiers.has(10) ? "・觸發中" : ""}</span>

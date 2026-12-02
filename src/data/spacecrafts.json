@@ -1,0 +1,19 @@
+[
+  {
+    "id": "test-ship-xx",
+    "name": "蒼芎號",
+    "width": 82,
+    "height": 42,
+    "stops": [
+      { "day": 18, "continentId": "iron-blood-continent", "stayDays": 2, "positionMode": "landed" },
+      {
+        "day": 22,
+        "continentId": "valcell-fragment",
+        "stayDays": 0,
+        "positionMode": "patrolling",
+        "patrolRadius": 24,
+        "patrolPeriodDays": 4
+      }
+    ]
+  }
+]

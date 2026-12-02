@@ -1,9 +1,17 @@
-import { continents, countries, islands, settings } from "../data";
+import {
+  continents,
+  countries,
+  islands,
+  settings,
+  spacecrafts,
+  type Spacecraft
+} from "../data";
 
 export interface WorldStateSnapshot {
   day: number;
   selectedId: string;
   departureId: string;
+  spacecrafts: Spacecraft[];
   zoom: number;
   mobiusVisible: boolean;
   prosperityRangeVisible: boolean;
@@ -22,19 +30,24 @@ const savedDepartureCountry = countries.find((country) => country.id === savedDe
 const resolvedSavedDepartureId = savedDepartureCountry?.continentId ?? savedDepartureId;
 
 export class WorldState {
-  private state: WorldStateSnapshot = {
-    day: settings.initialDay,
-    selectedId: settings.initialSelectedId,
-    departureId: resolvedSavedDepartureId && validDepartureIds.has(resolvedSavedDepartureId)
-      ? resolvedSavedDepartureId
-      : validDepartureIds.has(defaultDepartureId)
-        ? defaultDepartureId
-        : continents[0]?.id ?? islands[0]?.id ?? "",
-    zoom: 1,
-    mobiusVisible: true,
-    prosperityRangeVisible: false
-  };
+  private state: WorldStateSnapshot;
   private listeners = new Set<Listener>();
+
+  constructor() {
+    this.state = {
+      day: settings.initialDay,
+      selectedId: settings.initialSelectedId,
+      departureId: resolvedSavedDepartureId && validDepartureIds.has(resolvedSavedDepartureId)
+        ? resolvedSavedDepartureId
+        : validDepartureIds.has(defaultDepartureId)
+          ? defaultDepartureId
+          : continents[0]?.id ?? islands[0]?.id ?? "",
+      spacecrafts,
+      zoom: 1,
+      mobiusVisible: true,
+      prosperityRangeVisible: false
+    };
+  }
 
   get snapshot(): Readonly<WorldStateSnapshot> {
     return this.state;

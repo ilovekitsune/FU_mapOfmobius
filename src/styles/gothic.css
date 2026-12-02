@@ -151,6 +151,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .land-plum { fill: #28223a; }
 .land-ash { fill: #3a3032; }
 .land-detail { fill: none; stroke: rgba(227, 171, 209, .19); stroke-width: 1; }
+.spacecraft-marker { pointer-events: none; }
+.spacecraft-shadow { fill: #07060a; opacity: .8; }
+.spacecraft-hull { fill: #68435f; stroke: #f4c1e4; stroke-width: 1.5; filter: drop-shadow(0 0 7px rgba(237,117,183,.55)); }
+.spacecraft-transit .spacecraft-hull { fill: #5b557a; }
+.spacecraft-marker .land-detail { stroke: rgba(255, 222, 244, .72); stroke-width: 1.25; }
+.spacecraft-label { fill: #fff; text-anchor: middle; font: 700 13px "Noto Sans TC", sans-serif; paint-order: stroke; stroke: rgba(16,13,19,.9); stroke-width: 3px; }
+.spacecraft-status { fill: #f0c5df; text-anchor: middle; font: 600 10px "Noto Sans TC", sans-serif; paint-order: stroke; stroke: rgba(16,13,19,.9); stroke-width: 2.5px; }
 .landmass { cursor: pointer; transition: transform 800ms ease-in-out; transform-box: fill-box; transform-origin: center; }
 .landmass:hover .land, .landmass.is-selected .land { filter: drop-shadow(0 0 11px rgba(237,117,183,.46)); stroke: #ffa6d7; }
 .landmass.is-selected .map-label { fill: #fff; }
@@ -287,6 +294,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .travel-option small, .travel-state { color: #c7bacb; font-size: 10px; font-weight: 600; }
 .travel-state { margin-left: auto; }
 .travel-option.is-unavailable { opacity: .45; }
+.spacecraft-planner { margin-top: 16px; }
+.spacecraft-planner-heading { margin: 18px 0 8px; }
+.spacecraft-planner-heading h3 { margin: 5px 0 0; color: #fff0fa; font: 700 18px/1.4 var(--serif); }
+.spacecraft-current { display: flex; flex-direction: column; gap: 4px; padding: 11px 0; border-top: 1px solid rgba(236,194,224,.12); }
+.spacecraft-current strong { color: #f0c8e3; font-size: 12px; }
+.spacecraft-current span { color: #c7bacb; font-size: 10px; line-height: 1.6; }
+.spacecraft-itinerary { margin: 0; padding: 0; list-style: none; }
+.spacecraft-itinerary-stop { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 8px; border-top: 1px solid rgba(236,194,224,.1); }
+.spacecraft-itinerary-stop.is-current { background: rgba(237,117,183,.08); }
+.spacecraft-stop-day, .spacecraft-stop-status { color: #c7bacb; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.spacecraft-stop-details { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.spacecraft-stop-details strong { color: #f3e9f4; font-size: 10px; }
+.spacecraft-stop-details span { color: #c7bacb; font-size: 9px; line-height: 1.5; }
+.spacecraft-itinerary-stop.is-current .spacecraft-stop-status { color: #ff9bd1; }
 .empty-panel { padding-top: 55px; text-align: center; }
 .empty-icon { color: var(--pink); font-size: 25px; }
 .empty-panel p { color: #c7bacb; font-size: 12px; line-height: 1.8; }

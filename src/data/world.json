@@ -59,6 +59,10 @@
       "flightLabel": "飛行",
       "portalLabel": "傳送法陣",
       "landLabel": "陸行",
+      "dockedLabel": "飛船停靠",
+      "dockedDurationLabel": "直接登艦",
+      "alongsideLabel": "飛船接駁",
+      "alongsideDurationLabel": "接駁往返",
       "instantLabel": "瞬間",
       "unavailableLabel": "大陸未接觸"
     }
@@ -78,8 +82,13 @@
       "countryIds": ["iron-blood_high", "iron-blood_middle", "iron-blood_low"],
       "description": "以蒸汽與齒輪打造的機動人造大陸。這座三十三層的巨塔能沿莫比烏斯環有限的自主移動；",
       "meetings": [
-        { "day": 8, "mode": "inner" },
-        { "day": 19, "mode": "edge" }
+        { "day": 8, "durationDays": 1, "mode": "inner", "connection": "flight" },
+        {
+          "day": 19,
+          "durationDays": 1,
+          "mode": "edge",
+          "connection": "land"
+        }
       ]
     },
     {
@@ -96,7 +105,6 @@
       "description": "輝玉帝國是一個混和中式和日式風格的國度，當世界破碎的那一刻，被這個國家所供奉的龍神「貪婪」保護，因此留存了大片的土地。藉由著保存完好的的陸地和經濟實力，帝國迅速地擴展著他的影響力，成為一個強悍繁榮的地區。而在那之後，龍神沉睡於皇宮的地下神殿之中。",
       "meetings": []
     },
-
     {
       "id": "okurnova-fragment",
       "name": "奧卡爾諾瓦",
@@ -110,10 +118,12 @@
       "countryIds": ["okurnova-country"],
       "description": "漂流在莫比烏斯環北段的破碎大陸，其中最有名的是創造和研究魔偶的魔法都市奧卡爾諾瓦",
       "meetings": [
-        { "day": 8, "mode": "inner" },
+        { "day": 8, "durationDays": 1, "mode": "inner", "connection": "flight" },
         {
           "day": 30,
+          "durationDays": 1,
           "mode": "edge",
+          "connection": "land",
           "targetContinentId": "silver-jade-continent"
         }
       ]
@@ -131,7 +141,7 @@
       "orbitPeriodDays": 305,
       "countryIds": ["semikaiyara_country"],
       "description": "圓形大陸，上方似乎有著許多的王國與城市，其中人族與精靈族交織的聖米凱亞拉國最有名。",
-      "meetings": [{ "day": 19, "mode": "edge" }]
+      "meetings": [{ "day": 19, "durationDays": 1, "mode": "edge", "connection": "land" }]
     },
     {
       "id": "valcell-fragment",
@@ -145,7 +155,7 @@
       "movement": "drifting",
       "countryIds": ["valcell-country"],
       "description": "位於莫比烏斯環南段的漂流大陸，其中比較知名的國家是瓦爾瑟爾帝國，是地下城討伐公會的發源地。",
-      "meetings": [{ "day": 300, "mode": "edge", "targetContinentId": "silver-jade-continent" }]
+      "meetings": [{ "day": 300, "durationDays": 1, "mode": "edge", "connection": "land", "targetContinentId": "silver-jade-continent" }]
     },
     {
       "id": "hollow-nest-continent",

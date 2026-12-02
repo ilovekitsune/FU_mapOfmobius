@@ -247,7 +247,12 @@ pageZoomInput?.addEventListener("input", () => setPageZoom(Number(pageZoomInput.
 
 const map = new WorldMap(mapRoot, (id) => state.select(id));
 const starfieldMap = new WorldMap(mapDialogRoot, (id) => state.select(id));
-const panel = new CountryPanel(panelRoot, travelRoot, (id) => state.select(id), (id) => state.setDeparture(id));
+const panel = new CountryPanel(
+  panelRoot,
+  travelRoot,
+  (id) => state.select(id),
+  (id) => state.setDeparture(id)
+);
 const timeline = new Timeline(timelineRoot, (day) => state.setDay(day), (id) => {
   setPageView("map");
   state.select(id);
@@ -282,7 +287,7 @@ new PeopleMonitor(peopleRoot);
 state.subscribe((snapshot) => {
   map.render(snapshot);
   starfieldMap.render(snapshot);
-  panel.render(snapshot.selectedId, snapshot.day, snapshot.departureId);
+  panel.render(snapshot.selectedId, snapshot.day, snapshot.departureId, snapshot.spacecrafts);
   timeline.render(snapshot);
   const activeEvent = [...events].reverse().find((event) => event.day <= snapshot.day);
   const selectedContinent = mapRoot.querySelector<SVGGElement>(`.landmass[data-id="${snapshot.selectedId}"]`);

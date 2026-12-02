@@ -1,6 +1,8 @@
 export interface ContinentMeeting {
   day: number;
+  durationDays: number;
   mode: "inner" | "edge";
+  connection: "flight" | "land" | "docked" | "alongside";
   targetContinentId?: string;
 }
 
@@ -18,6 +20,23 @@ export interface Continent {
   countryIds: string[];
   description: string;
   meetings: ContinentMeeting[];
+}
+
+export interface SpacecraftStop {
+  day: number;
+  continentId: string;
+  stayDays: number;
+  positionMode: "landed" | "hovering" | "patrolling";
+  patrolRadius?: number;
+  patrolPeriodDays?: number;
+}
+
+export interface Spacecraft {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  stops: SpacecraftStop[];
 }
 
 export interface CountryDetail {
@@ -137,6 +156,10 @@ export interface WorldSettings {
     flightLabel: string;
     portalLabel: string;
     landLabel: string;
+    dockedLabel: string;
+    dockedDurationLabel: string;
+    alongsideLabel: string;
+    alongsideDurationLabel: string;
     instantLabel: string;
     unavailableLabel: string;
   };
