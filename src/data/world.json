@@ -44,8 +44,7 @@
     "continentDrift": {
       "orbitPeriodDays": 365,
       "meetingApproachDays": 4,
-      "innerMeetingGapRatio": 0.5,
-      "edgeMeetingGapRatio": 0.5
+      "innerMeetingGapRatio": 0.5
     },
     "islandDrift": {
       "daysPerCycle": 4
@@ -53,12 +52,13 @@
     "travel": {
       "flightDistancePerDay": 100,
       "minimumFlightDays": 2,
-      "walkDistancePerHour": 30,
-      "minimumWalkHours": 1,
+      "landDistancePerHour": 6.25,
+      "minimumLandHours": 1,
+      "landTravelHoursPerDay": 8,
       "innerMeetingFlightDays": 1,
       "flightLabel": "飛行",
       "portalLabel": "傳送法陣",
-      "walkLabel": "步行",
+      "landLabel": "陸行",
       "instantLabel": "瞬間",
       "unavailableLabel": "大陸未接觸"
     }
@@ -145,7 +145,7 @@
       "movement": "drifting",
       "countryIds": ["valcell-country"],
       "description": "位於莫比烏斯環南段的漂流大陸，其中比較知名的國家是瓦爾瑟爾帝國，是地下城討伐公會的發源地。",
-      "meetings": [{ "day": 300, "mode": "edge" }]
+      "meetings": [{ "day": 300, "mode": "edge", "targetContinentId": "silver-jade-continent" }]
     },
     {
       "id": "hollow-nest-continent",
@@ -290,7 +290,7 @@
       "name": "聖米凱亞拉國",
       "continentId": "sakarado-continent",
       "motto": "探索未知，書寫傳說。",
-      "status": "繁榮",
+      "status": "繁榮度(0)",
       "capital": "????",
       "description": "聖米凱亞拉國位於一個圓形的大陸上，它雖然是那片大陸上主要的國家，但並不是唯一的國家。",
       "color": "#99E6FF",
@@ -345,7 +345,7 @@
       "name": "奧卡爾諾瓦",
       "continentId": "okurnova-fragment",
       "motto": "乙太引擎哥雷姆為您服務。",
-      "status": "繁榮",
+      "status": "繁榮度(0)",
       "capital": "奧托哥雷亞",
       "description": "盛產魔法科技造物的國家，擁有世界上最先進的魔法科技與魔偶製作技術。",
       "color": "#99E6FF",
