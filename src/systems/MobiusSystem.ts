@@ -2,7 +2,7 @@ import { continents, countries, islands, settings, type Continent } from "../dat
 import { getIslandPosition } from "./IslandMovement";
 
 export interface TravelOption {
-  mode: "flight" | "portal" | "walk";
+  mode: "flight" | "portal" | "land";
   label: string;
   duration: string;
   available: boolean;
@@ -18,6 +18,14 @@ function getOrbitPosition(angleDegrees: number): { x: number; y: number } {
   return {
     x: settings.orbit.centerX + settings.orbit.radiusX * Math.sin(angle),
     y: settings.orbit.centerY - settings.orbit.radiusY * Math.sin(2 * angle)
+  };
+}
+
+function getOrbitTangent(angleDegrees: number): { x: number; y: number } {
+  const angle = (angleDegrees * Math.PI) / 180;
+  return {
+    x: settings.orbit.radiusX * Math.cos(angle),
+    y: -2 * settings.orbit.radiusY * Math.cos(2 * angle)
   };
 }
 
@@ -77,12 +85,15 @@ export function getContinentPosition(continent: Continent, day: number): { x: nu
     const side = index < continents.indexOf(partner) ? -1 : 1;
     strongestInfluence = influence;
     if (partner.movement === "anchored") {
-      const meetingAngle = (partnerAngle * Math.PI) / 180;
-      const tangentX = -settings.orbit.radiusX * Math.sin(meetingAngle);
-      const tangentY = settings.orbit.radiusY * Math.cos(meetingAngle);
-      const tangentLength = Math.hypot(tangentX, tangentY);
-      const gap = ((continent.width + partner.width) / 2)
-        * settings.continentDrift.edgeMeetingGapRatio / tangentLength * (180 / Math.PI);
+      const partnerPosition = getOrbitPosition(partnerAngle);
+      const gap = getEdgeContactAngleOffset((offset) =>
+        getSurfaceGap(
+          continent,
+          getOrbitPosition(partnerAngle + offset * side),
+          partner,
+          partnerPosition
+        )
+      );
       rendezvousAngle = partnerAngle + gap * side;
       radialOffset = 0;
       continue;
@@ -90,18 +101,20 @@ export function getContinentPosition(continent: Continent, day: number): { x: nu
 
     const angleDifference = ((partnerAngle - currentAngle + 540) % 360) - 180;
     const sharedAngle = currentAngle + angleDifference / 2;
-    const meetingAngle = (sharedAngle * Math.PI) / 180;
     if (meeting.mode === "inner") {
       rendezvousAngle = sharedAngle;
       radialOffset = ((continent.height + partner.height) / 2)
         * settings.continentDrift.innerMeetingGapRatio * side;
     } else {
-      const tangentX = -settings.orbit.radiusX * Math.sin(meetingAngle);
-      const tangentY = settings.orbit.radiusY * Math.cos(meetingAngle);
-      const tangentLength = Math.hypot(tangentX, tangentY);
-      const gap = ((continent.width + partner.width) / 2)
-        * settings.continentDrift.edgeMeetingGapRatio / tangentLength * (180 / Math.PI) * side;
-      rendezvousAngle = sharedAngle + gap;
+      const gap = getEdgeContactAngleOffset((offset) =>
+        getSurfaceGap(
+          continent,
+          getOrbitPosition(sharedAngle - offset),
+          partner,
+          getOrbitPosition(sharedAngle + offset)
+        )
+      );
+      rendezvousAngle = sharedAngle + gap * side;
       radialOffset = 0;
     }
   }
@@ -112,13 +125,11 @@ export function getContinentPosition(continent: Continent, day: number): { x: nu
   const rendezvousPosition = getOrbitPosition(currentAngle + angleDifference * strongestInfluence);
   if (radialOffset === 0) return rendezvousPosition;
 
-  const angle = (rendezvousAngle * Math.PI) / 180;
-  const normalX = Math.cos(angle) / settings.orbit.radiusX;
-  const normalY = Math.sin(angle) / settings.orbit.radiusY;
-  const normalLength = Math.hypot(normalX, normalY);
+  const tangent = getOrbitTangent(rendezvousAngle);
+  const tangentLength = Math.hypot(tangent.x, tangent.y);
   return {
-    x: rendezvousPosition.x + (normalX / normalLength) * radialOffset * strongestInfluence,
-    y: rendezvousPosition.y + (normalY / normalLength) * radialOffset * strongestInfluence
+    x: rendezvousPosition.x - (tangent.y / tangentLength) * radialOffset * strongestInfluence,
+    y: rendezvousPosition.y + (tangent.x / tangentLength) * radialOffset * strongestInfluence
   };
 }
 
@@ -182,6 +193,25 @@ function getSurfaceGap(
   return Math.max(0, centerDistance - fromRadius - toRadius);
 }
 
+function getEdgeContactAngleOffset(surfaceGapAt: (offsetDegrees: number) => number): number {
+  let lower = 0;
+  let upper = 1;
+  while (surfaceGapAt(upper) === 0 && upper < 90) {
+    lower = upper;
+    upper = Math.min(upper * 2, 90);
+  }
+  if (surfaceGapAt(upper) === 0) {
+    throw new Error("Unable to find a separated position for an edge meeting.");
+  }
+
+  for (let iteration = 0; iteration < 32; iteration += 1) {
+    const midpoint = (lower + upper) / 2;
+    if (surfaceGapAt(midpoint) === 0) lower = midpoint;
+    else upper = midpoint;
+  }
+  return (lower + upper) / 2;
+}
+
 function getMeetingBetween(
   first: Continent,
   second: Continent,
@@ -228,7 +258,7 @@ export function getTravelOptions(fromId: string, toId: string, day: number): Tra
   const innerMeeting = meeting?.mode === "inner";
   const edgeContact = meeting?.mode === "edge";
 
-  return [
+  const options: TravelOption[] = [
     {
       mode: "flight",
       label: settings.travel.flightLabel,
@@ -242,16 +272,19 @@ export function getTravelOptions(fromId: string, toId: string, day: number): Tra
       label: settings.travel.portalLabel,
       duration: settings.travel.instantLabel,
       available: true
-    },
-    {
-      mode: "walk",
-      label: settings.travel.walkLabel,
-      duration: edgeContact
-        ? `${Math.max(settings.travel.minimumWalkHours, Math.ceil(distance / settings.travel.walkDistancePerHour))} 小時`
-        : settings.travel.unavailableLabel,
-      available: edgeContact
     }
   ];
+
+  if (edgeContact) {
+    options.push({
+      mode: "land",
+      label: settings.travel.landLabel,
+      duration: `${Math.max(settings.travel.minimumLandHours, Math.ceil(distance / settings.travel.landDistancePerHour))} 小時`,
+      available: true
+    });
+  }
+
+  return options;
 }
 
 export function getMeetingLabel(day: number): string {

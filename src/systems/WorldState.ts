@@ -6,6 +6,7 @@ export interface WorldStateSnapshot {
   departureId: string;
   zoom: number;
   mobiusVisible: boolean;
+  prosperityRangeVisible: boolean;
 }
 
 type Listener = (state: WorldStateSnapshot) => void;
@@ -30,7 +31,8 @@ export class WorldState {
         ? defaultDepartureId
         : continents[0]?.id ?? islands[0]?.id ?? "",
     zoom: 1,
-    mobiusVisible: true
+    mobiusVisible: true,
+    prosperityRangeVisible: false
   };
   private listeners = new Set<Listener>();
 
@@ -68,6 +70,10 @@ export class WorldState {
 
   setMobiusVisible(visible: boolean): void {
     this.update({ mobiusVisible: visible });
+  }
+
+  setProsperityRangeVisible(visible: boolean): void {
+    this.update({ prosperityRangeVisible: visible });
   }
 
   private update(change: Partial<WorldStateSnapshot>): void {

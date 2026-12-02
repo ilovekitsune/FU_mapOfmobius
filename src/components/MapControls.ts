@@ -4,6 +4,7 @@ export interface MapControlActions {
   reset: () => void;
   toggleMotion: (enabled: boolean) => void;
   toggleMobius: (enabled: boolean) => void;
+  toggleProsperityRanges: (enabled: boolean) => void;
   showStarfield: () => void;
 }
 
@@ -21,6 +22,11 @@ export class MapControls {
         <span class="toggle-track"></span>
         <span>莫比烏斯∞軌道</span>
       </label>
+      <label class="prosperity-toggle">
+        <input type="checkbox" aria-label="顯示繁榮度影響範圍" />
+        <span class="toggle-track"></span>
+        <span>繁榮度範圍</span>
+      </label>
       <button class="starfield-button" type="button" data-show-starfield>星域實景</button>
       <label class="motion-toggle"><input type="checkbox" checked /><span class="toggle-track"></span><span>漂移動畫</span></label>
     `;
@@ -32,6 +38,9 @@ export class MapControls {
     });
     this.root.querySelector<HTMLInputElement>(".mobius-toggle input")?.addEventListener("change", (event) => {
       actions.toggleMobius((event.target as HTMLInputElement).checked);
+    });
+    this.root.querySelector<HTMLInputElement>(".prosperity-toggle input")?.addEventListener("change", (event) => {
+      actions.toggleProsperityRanges((event.target as HTMLInputElement).checked);
     });
     this.root.querySelector<HTMLButtonElement>("[data-show-starfield]")?.addEventListener("click", actions.showStarfield);
   }

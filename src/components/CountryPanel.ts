@@ -1,5 +1,6 @@
 import { continents, countries, islands, settings } from "../data";
 import { getTravelOptions, getUpcomingMeeting } from "../systems/MobiusSystem";
+import { getProsperityScore, prosperityBenefits } from "../systems/Prosperity";
 
 const articleContentCache = new Map<string, Promise<{ markdown: string; url: string }>>();
 
@@ -140,6 +141,35 @@ export class CountryPanel {
         ${nations.length ? `<div class="country-list">${nations.map((item) => `<button class="country-chip" data-country="${item.id}"><i style="--country-color:${item.color}"></i>${item.name}<span>›</span></button>`).join("")}</div>` : `<div class="dungeon-note"><span>共創空白</span><p>國家、政體、科技與魔法設定尚未定案，留待玩家填寫。</p></div>`}`;
     } else if (country) {
       const home = continents.find((item) => item.id === country.continentId);
+      const prosperity = getProsperityScore(country.status);
+      const upcomingMeeting = getUpcomingMeeting(country.continentId, day);
+      const meetingMode = upcomingMeeting?.daysUntil === 0 ? upcomingMeeting.meeting.mode : undefined;
+      const isProsperityTriggered = prosperity !== undefined && prosperity >= 10 && meetingMode !== undefined;
+      const landRangeRadius = settings.travel.landDistancePerHour * settings.travel.landTravelHoursPerDay;
+      const activeMeetingLabel = meetingMode === "edge" ? "大陸接觸" : "環內交會";
+      const activeTravelLabel = meetingMode === "edge" ? "陸行" : "飛行";
+      const activeRangeRadius = meetingMode === "edge" ? landRangeRadius : settings.travel.flightDistancePerDay;
+      const prosperityDetails = prosperity === undefined ? "" : `
+        <section class="prosperity-benefits" aria-label="繁榮度效果">
+          <div class="panel-divider"></div>
+          <div class="prosperity-benefits-heading"><span class="eyebrow">PROSPERITY · 交會範圍</span><strong>繁榮度 ${prosperity}</strong></div>
+          <p class="small-note">${isProsperityTriggered
+            ? `目前${activeMeetingLabel}中：距離此定居地 1 日${activeTravelLabel}範圍（${activeRangeRadius} 地圖單位）內，已達門檻的繁榮度效果正在觸發。`
+            : meetingMode
+              ? `目前為${activeMeetingLabel}，但繁榮度尚未達 10，沒有繁榮度效果觸發。`
+              : `繁榮度圈圈平時可手動顯示；效果會在環內交會或大陸接觸當日觸發。環內交會以 1 日飛行（${settings.travel.flightDistancePerDay} 單位）計算，大陸接觸以 1 日陸行（${landRangeRadius} 單位）計算。`}</p>
+          <ol>
+            ${prosperityBenefits.map((benefit) => {
+              const isUnlocked = prosperity >= benefit.threshold;
+              const status = !isUnlocked ? "未解鎖" : isProsperityTriggered ? "繁榮度觸發中" : "已達門檻";
+              return `<li class="prosperity-benefit ${isUnlocked ? "is-unlocked" : "is-locked"}">
+                <span class="prosperity-benefit-tier prosperity-tier-${benefit.threshold}">${benefit.threshold}+</span>
+                <div><strong>${benefit.title}</strong><p>${benefit.description}</p></div>
+                <span class="prosperity-benefit-state ${isProsperityTriggered && isUnlocked ? "is-active" : ""}">${status}</span>
+              </li>`;
+            }).join("")}
+          </ol>
+        </section>`;
       this.detailsRoot.innerHTML = `
         <div class="panel-kicker">國家檔案 · ${home?.name ?? "未知大陸"}</div>
         <h2>${country.name}</h2>
@@ -147,6 +177,7 @@ export class CountryPanel {
         <p class="panel-description">${country.description}</p>
         <div class="detail-card"><span>首都</span><strong>${country.capital}</strong></div>
         <div class="detail-card"><span>現況</span><strong class="status-text">${country.status}</strong></div>
+        ${prosperityDetails}
         <div class="country-details">${country.details.map((detail) => `<div class="detail-card"><span>${detail.label}</span><strong>${detail.value}</strong></div>`).join("")}</div>
         ${country.articles?.length ? `
           <section class="country-articles" aria-label="${country.name}設定檔文章">

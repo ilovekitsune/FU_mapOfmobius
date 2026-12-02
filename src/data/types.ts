@@ -123,7 +123,6 @@ export interface WorldSettings {
     orbitPeriodDays: number;
     meetingApproachDays: number;
     innerMeetingGapRatio: number;
-    edgeMeetingGapRatio: number;
   };
   islandDrift: {
     daysPerCycle: number;
@@ -131,12 +130,13 @@ export interface WorldSettings {
   travel: {
     flightDistancePerDay: number;
     minimumFlightDays: number;
-    walkDistancePerHour: number;
-    minimumWalkHours: number;
+    landDistancePerHour: number;
+    minimumLandHours: number;
+    landTravelHoursPerDay: number;
     innerMeetingFlightDays: number;
     flightLabel: string;
     portalLabel: string;
-    walkLabel: string;
+    landLabel: string;
     instantLabel: string;
     unavailableLabel: string;
   };

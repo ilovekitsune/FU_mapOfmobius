@@ -259,6 +259,7 @@ new MapControls(controlsRoot, {
   reset: () => state.setZoom(1),
   toggleMotion: (enabled) => document.body.classList.toggle("reduce-motion", !enabled),
   toggleMobius: (enabled) => state.setMobiusVisible(enabled),
+  toggleProsperityRanges: (enabled) => state.setProsperityRangeVisible(enabled),
   showStarfield: () => {
     sizeMapDialog();
     mapDialog.showModal();

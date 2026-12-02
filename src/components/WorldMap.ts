@@ -1,6 +1,7 @@
 import { continents, countries, islands, settings } from "../data";
 import { getContinentPosition, getUpcomingMeeting } from "../systems/MobiusSystem";
 import { getIslandPosition } from "../systems/IslandMovement";
+import { getProsperityScore, getProsperityTier, prosperityBenefits } from "../systems/Prosperity";
 import type { WorldStateSnapshot } from "../systems/WorldState";
 
 let mapInstanceCount = 0;
@@ -104,15 +105,40 @@ export class WorldMap {
         </g>`;
     }).join("");
 
+    const activeProsperityMeetingModes = new Set<"inner" | "edge">();
+    const activeProsperityTiers = new Set<number>();
+    const activeProsperityCountries = new Set<string>();
+    const landRangeRadius = settings.travel.landDistancePerHour * settings.travel.landTravelHoursPerDay;
     const countryNodes = continents.flatMap((continent) => {
       const continentCountries = countries.filter((country) => country.continentId === continent.id);
       const position = getContinentPosition(continent, state.day);
       const markerRadius = Math.min(continent.width, continent.height) * 0.22;
+      const upcomingMeeting = getUpcomingMeeting(continent.id, state.day);
+      const meetingMode = upcomingMeeting?.daysUntil === 0 ? upcomingMeeting.meeting.mode : undefined;
       return continentCountries.map((country, index) => {
         const angle = -Math.PI / 2 + (index * 2 * Math.PI) / continentCountries.length;
         const x = position.x + Math.cos(angle) * markerRadius;
         const y = position.y + Math.sin(angle) * markerRadius;
-        return `<circle class="country-dot ${country.id === state.selectedId ? "is-selected" : ""}" data-id="${country.id}" cx="${x}" cy="${y}" r="5" style="--country-color:${country.color}" tabindex="0" role="button" aria-label="選擇${country.name}" />`;
+        const prosperity = getProsperityScore(country.status);
+        const prosperityTier = prosperity === undefined ? 0 : getProsperityTier(prosperity);
+        const isProsperityTriggered = prosperityTier > 0 && meetingMode !== undefined;
+        if (isProsperityTriggered && meetingMode && prosperity !== undefined) {
+          activeProsperityMeetingModes.add(meetingMode);
+          activeProsperityCountries.add(country.name);
+          prosperityBenefits.forEach((benefit) => {
+            if (prosperity >= benefit.threshold) activeProsperityTiers.add(benefit.threshold);
+          });
+        }
+        const prosperityRangeRadius = meetingMode === "edge"
+          ? landRangeRadius
+          : settings.travel.flightDistancePerDay;
+        const showProsperityRange = state.prosperityRangeVisible || isProsperityTriggered;
+        const prosperityRange = prosperity === undefined
+          ? ""
+          : `<circle class="prosperity-range prosperity-tier-${prosperityTier} ${isProsperityTriggered ? "is-triggering" : ""} ${showProsperityRange ? "" : "is-hidden"}" cx="${x}" cy="${y}" r="${prosperityRangeRadius}">
+              <title>${country.name}繁榮度 ${prosperity}：${isProsperityTriggered ? "繁榮度觸發中" : "尚未觸發"}，${meetingMode === "edge" ? "1日陸行" : "1日飛行"}範圍半徑 ${prosperityRangeRadius} 地圖單位</title>
+            </circle>`;
+        return `${prosperityRange}<circle class="country-dot ${country.id === state.selectedId ? "is-selected" : ""}" data-id="${country.id}" cx="${x}" cy="${y}" r="5" style="--country-color:${country.color}" tabindex="0" role="button" aria-label="選擇${country.name}" />`;
       });
     }).join("");
 
@@ -187,6 +213,20 @@ export class WorldMap {
         <span><i class="legend-dot legend-island"></i>漂移空島</span>
         <span><i class="legend-band"></i>莫比烏斯之環</span>
       </div>
+      ${state.prosperityRangeVisible || activeProsperityMeetingModes.size > 0 ? `
+        <div class="prosperity-legend" aria-label="繁榮度圈圈級距">
+          <strong>${activeProsperityMeetingModes.size > 0
+            ? `繁榮度觸發中・${[...activeProsperityMeetingModes].map((mode) => mode === "inner" ? "環內交會" : "大陸接觸").join("、")}`
+            : "繁榮度影響範圍"}</strong>
+          ${activeProsperityCountries.size > 0
+            ? `<span>觸發國家：${[...activeProsperityCountries].join("、")}</span>`
+            : ""}
+          <span>環內交會：1日飛行 ${settings.travel.flightDistancePerDay} 單位；大陸接觸：1日陸行 ${landRangeRadius} 單位</span>
+          <span class="${activeProsperityTiers.has(10) ? "is-active" : ""}"><i class="prosperity-legend-swatch prosperity-tier-10"></i>10+ 金錢消耗減半${activeProsperityTiers.has(10) ? "・觸發中" : ""}</span>
+          <span class="${activeProsperityTiers.has(15) ? "is-active" : ""}"><i class="prosperity-legend-swatch prosperity-tier-15"></i>15+ 免費休息・旅行骰上限 d8${activeProsperityTiers.has(15) ? "・觸發中" : ""}</span>
+          <span class="${activeProsperityTiers.has(20) ? "is-active" : ""}"><i class="prosperity-legend-swatch prosperity-tier-20"></i>20+ 反派消耗雙倍終極點${activeProsperityTiers.has(20) ? "・觸發中" : ""}</span>
+        </div>
+      ` : ""}
     `;
 
     this.root.querySelectorAll<SVGElement>("[data-id], .country-dot").forEach((node) => {
