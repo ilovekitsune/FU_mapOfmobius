@@ -448,12 +448,30 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .card-login-error { min-height: 18px; margin: 0; color: #ff9eae; font-size: 11px; line-height: 1.6; }
 .card-login-card .card-login-security-note { margin-top: 17px; color: #97899a; font-size: 10px; }
 .card-login-welcome { margin: 5px 0 0; color: #b9abbc; font-size: 10px; }
+.card-draw-save-panel { padding: 15px; border: 1px solid rgba(237,117,183,.2); background: linear-gradient(110deg, rgba(237,117,183,.055), rgba(10,8,13,.18)); }
+.card-draw-save-controls { display: flex; align-items: end; gap: 9px; flex-wrap: wrap; }
+.card-draw-save-controls label { display: grid; min-width: min(100%, 260px); gap: 5px; color: #d7c8d8; font-size: 11px; font-weight: 700; }
+.card-draw-save-controls select { min-height: 36px; padding: 4px 8px; border: 1px solid rgba(236,194,224,.17); background: #17131b; color: #f3eaf2; }
+.card-draw-save-controls button { min-height: 36px; }
+.card-character-panel { padding: 15px; border: 1px solid rgba(237,117,183,.2); background: linear-gradient(110deg, rgba(237,117,183,.055), rgba(10,8,13,.18)); }
+.card-character-form { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.card-character-form label { display: grid; min-width: 120px; gap: 5px; color: #d7c8d8; font-size: 11px; font-weight: 700; }
+.card-character-form label:first-child { min-width: 180px; }
+.card-character-form input { width: 120px; min-height: 33px; padding: 4px 8px; border: 1px solid rgba(236,194,224,.17); border-radius: 2px; background: #17131b; color: #f3eaf2; }
+.card-character-form label:first-child input { width: 180px; }
+.card-character-form input:disabled { opacity: .55; }
+.card-character-form .card-draw-button { min-height: 36px; }
+.card-character-guest-note, .card-character-message, .card-character-error { margin: 0; font-size: 11px; line-height: 1.7; }
+.card-character-guest-note, .card-character-message { color: #b9abbc; }
+.card-character-error { margin-top: 8px; color: #ff9eae; }
 .card-game-settings { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 13px 15px; border: 1px solid rgba(236,194,224,.09); background: rgba(10,8,13,.22); }
 .card-game-settings label, .trap-action-row label, .skill-options-row label, .joker-assignment-row label { display: grid; gap: 5px; color: #d7c8d8; font-size: 11px; font-weight: 700; }
 .card-game-settings input, .trap-action-row select, .skill-options-row select, .skill-options-row input, .joker-assignment-row select { min-height: 33px; padding: 4px 8px; border: 1px solid rgba(236,194,224,.17); border-radius: 2px; background: #17131b; color: #f3eaf2; }
 .card-game-settings input { width: 105px; }
+.card-game-settings .card-mp-cost strong { color: #f3e6f1; font-size: 15px; }
 .card-game-settings p { margin: 0 0 8px auto; color: #a99aab; font-size: 11px; }
 .card-game-settings p span { padding: 0 4px; color: #74586d; }
+.card-game-settings p .card-mp-warning { color: #ff9eae; }
 .high-low-panel { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 13px 15px; border: 1px solid rgba(237,117,183,.2); background: linear-gradient(110deg, rgba(237,117,183,.07), rgba(10,8,13,.18)); }
 .high-low-panel h3 { margin: 3px 0 4px; color: #f3e6f1; font: 700 16px/1.35 var(--serif); }
 .high-low-panel > div:first-child > p, .high-low-discard > span { margin: 0; color: #b9abbc; font-size: 11px; line-height: 1.7; }
